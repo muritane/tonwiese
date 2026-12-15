@@ -12,7 +12,7 @@ No phone, Play Console account, GitHub Actions or signing setup is required.
 4. Open Tools > Device Manager > Create Virtual Device. Choose a Pixel phone and an Android 15 (API 35) system image. Download the image and finish. Enable CPU virtualization if the emulator asks.
 5. Select the virtual device and the app run configuration in the toolbar. Click Run (green triangle). Android Studio builds and installs the debug app in the emulator.
 6. Drag a few local MP3 files from your computer onto the emulator window. They normally appear in Downloads. In the emulator's Files app move them to Music if needed. Alternatively use the Android SDK platform-tools adb command: `adb push "song.mp3" /sdcard/Music/` and restart the emulator if the media index has not refreshed.
-7. Open Tonwiese. Tap Demo tracks to generate three playable local test tracks without any files or permissions. Alternatively tap Add files to select audio from Downloads or tap Refresh to grant music-library access and scan the device. Select a track.
+7. Open Tonwiese. Tap Refresh to grant music-library access and scan the device, or Add files to select local audio through the system file picker. Select a track. The emulator needs real audio files; demo tracks have been removed.
 
 ### What to test
 - Play/pause, previous/next and seeking.
@@ -54,5 +54,18 @@ Encode it as base64 (Linux: base64 -w0 tonwiese.jks; macOS: base64 -i tonwiese.j
 ## 5. Optional: Google Play
 Only after you are satisfied with the app, create a Play Console account and app with ID io.github.muritane.tonwiese. Generate a signed Android App Bundle (AAB), enable Play App Signing, complete declarations and upload to Internal testing. Add your Google account and open the opt-in link. Public production requires separate eligibility and review. Check current target SDK requirements (this prototype targets API 35). If moving from a locally signed release to Play, ensure the Play app signing certificate matches the local release certificate, not just the upload certificate; otherwise a one-time reinstall may be necessary.
 
+## Library, playlist and sleep timer
+- All songs combines the scanned device library with manually selected local audio. Refresh deduplicates matching MediaStore identities and canonical paths without deleting any music. Different files with identical titles remain separate; some document providers may not expose enough identity information to detect every duplicate.
+- To make a playlist, open Playlist > Add songs (or All songs > Select), search and sort, check songs, and tap Add selected. Selection survives changes to search or sort. Tap a song on the Playlist tab to play that filtered/sorted playlist; long-press a song to remove it from the playlist. The single playlist is saved locally.
+- Sort by name, artist, album, duration, date added/modified or folder, ascending or descending. Unknown metadata may be unavailable for imported files.
+- Tap Sleep to choose Off, 10, 15, 30 or custom 1–1440 minutes. With Play until current song ends selected, the track playing when the timer expires is allowed to finish; otherwise playback pauses at expiry. Timer lives in the playback service and is cleared when the service ends. The timer uses elapsed real time and a local playback wake lock; no Internet access is needed.
+- Old generated demo files are removed from app-private storage on upgrade; actual music is never deleted.
+
+### Regression checklist
+1. Import an already scanned song, refresh twice and confirm one row remains. Import two different files with the same title and confirm both remain.
+2. Select multiple songs across search/sort changes, add them, open Playlist and play; restart app and confirm membership persists. Long-press to remove a song, verify it remains in All songs.
+3. Set a custom one-minute timer during a long song, lock the screen and verify playback pauses at expiry. Repeat with finish-current-song checked and verify playback stops at the song boundary even with repeat/shuffle on. Cancel with Off and verify playback continues.
+4. Check sorting, music permission denied, unavailable imported files and background playback.
+
 ## Status
-Prototype: local library, playback, pause, next/previous, seeking and background media notification. No shuffle, album art or playlists yet. Build and device testing are required.
+Local library, file import, search/sort, one saved playlist, sleep timer, playback controls, shuffle/repeat and background notification. Album artwork and multiple playlists are not implemented. Build and device testing are required.
