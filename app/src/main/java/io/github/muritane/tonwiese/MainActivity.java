@@ -22,7 +22,12 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
  private final ArrayList<MusicLibrary.Track> library=new ArrayList<>(),visible=new ArrayList<>();
- private final Set<String> playlist=new HashSet<>(), selected=new HashSet<>();
+ private final Set<String> selected=new HashSet<>();
+ private PlaylistStore playlists;
+ private PlaylistStore.Entry activePlaylist, addingTo;
+ private final ArrayList<PlaylistStore.Entry> visiblePlaylists=new ArrayList<>();
+ private LinearLayout sorts, tools, playlistTools;
+ private Button importButton, refreshButton, backButton, removeButton;
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private int scanGeneration;
  private boolean playlistTab, selecting, descending, dragging;
@@ -45,7 +50,7 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
   timer=getSharedPreferences(PlaybackService.TIMER,MODE_PRIVATE);
-  playlist.addAll(getPreferences(0).getStringSet("playlist",Collections.emptySet()));
+  playlists=new PlaylistStore(getPreferences(0));
   sortIndex=Math.max(0,Math.min(SORT.length-1,getPreferences(0).getInt("sort",0)));
   descending=getPreferences(0).getBoolean("descending",false);
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff171b19);
@@ -54,25 +59,44 @@ public class MainActivity extends Activity {
   root.addView(text("Tonwiese",25));
   LinearLayout tabs=row(root);
   allTab=button(tabs,"All songs",()->switchTab(false));
-  savedTab=button(tabs,"Playlist",()->switchTab(true));
+  savedTab=button(tabs,"Playlists",()->switchTab(true));
   search=new EditText(this);search.setSingleLine(true);search.setHint("Search title, artist, album, folder");root.addView(search);
   search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int d){}public void onTextChanged(CharSequence s,int a,int b,int c){filter();}public void afterTextChanged(Editable e){}});
-  LinearLayout sorts=row(root);
+  sorts=row(root);
   Spinner sort=new Spinner(this);
   sort.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,SORT));
   sorts.addView(sort,new LinearLayout.LayoutParams(0,-2,2));
   sort.setSelection(sortIndex);
   sort.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int pos,long id){sortIndex=pos;saveSort();filter();}public void onNothingSelected(AdapterView<?> a){}});
   order=button(sorts,descending?"Descending":"Ascending",()->{descending=!descending;order.setText(descending?"Descending":"Ascending");saveSort();filter();});
-  LinearLayout tools=row(root);
-  button(tools,"Add files",this::pick);button(tools,"Refresh",this::permission);
+  tools=row(root);
+  importButton=button(tools,"Add files",this::pick);refreshButton=button(tools,"Refresh",this::permission);
   edit=button(tools,"Select",this::toggleSelect);
+  playlistTools=row(root);
+  backButton=button(playlistTools,"Back to playlists",()->switchTab(true));
+  removeButton=button(playlistTools,"Remove songs",()->{selecting=true;selected.clear();filter();});
   LinearLayout selection=row(root);
   apply=button(selection,"Add selected",this::applySelection);
   count=text("Loading library…",13);root.addView(count);
   list=new ListView(this);root.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-  list.setOnItemClickListener((a,v,p,id)->{if(p>=visible.size())return;if(selecting){String key=visible.get(p).id;if(!selected.add(key))selected.remove(key);updateSelection();}else startSong(p);});
-  list.setOnItemLongClickListener((a,v,p,id)->{if(p>=visible.size())return true;MusicLibrary.Track t=visible.get(p);new AlertDialog.Builder(this).setTitle(t.title).setItems(new String[]{playlist.contains(t.id)?"Remove from playlist":"Add to playlist"},(d,w)->{if(!playlist.add(t.id))playlist.remove(t.id);savePlaylist();filter();}).show();return true;});
+  list.setOnItemClickListener((a,v,p,id)->{
+   if(showingPlaylists()){if(p<visiblePlaylists.size())openPlaylist(visiblePlaylists.get(p));return;}
+   if(p>=visible.size())return;
+   if(selecting){String key=visible.get(p).id;if(!selected.add(key))selected.remove(key);updateSelection();}
+   else startSong(p);
+  });
+  list.setOnItemLongClickListener((a,v,p,id)->{
+   if(showingPlaylists()){if(p<visiblePlaylists.size())managePlaylist(visiblePlaylists.get(p));return true;}
+   if(p>=visible.size()||selecting)return true;
+   MusicLibrary.Track t=visible.get(p);
+   if(activePlaylist!=null&&playlistTab){
+    new AlertDialog.Builder(this).setTitle(t.title).setItems(new String[]{"Remove from "+activePlaylist.name,"Add to another playlist"},(d,w)->{
+     if(w==0){activePlaylist.tracks.remove(t.id);playlists.save();filter();}
+     else choosePlaylist(Collections.singleton(t.id));
+    }).show();
+   }else choosePlaylist(Collections.singleton(t.id));
+   return true;
+  });
   status=text("Nothing playing",19);root.addView(status);
   info=text("Choose a song",13);root.addView(info);
   seek=new SeekBar(this);seek.setMax(1000);root.addView(seek);
@@ -83,7 +107,7 @@ public class MainActivity extends Activity {
   });
   LinearLayout controls=row(root);
   button(controls,"Previous",()->{if(controller!=null)controller.seekToPrevious();});
-  play=button(controls,"Play",()->{if(controller==null){message("Player connecting");return;}if(controller.getPlayWhenReady())controller.pause();else if(controller.getMediaItemCount()>0){if(controller.getPlaybackState()==Player.STATE_ENDED)controller.seekToDefaultPosition(0);controller.play();}else if(!visible.isEmpty())startSong(0);else message("Add music first");});
+  play=button(controls,"Play",()->{if(controller==null){message("Player connecting");return;}if(controller.getPlayWhenReady())controller.pause();else if(controller.getMediaItemCount()>0){if(controller.getPlaybackState()==Player.STATE_ENDED)controller.seekToDefaultPosition(0);controller.play();}else if(!visible.isEmpty()&&!selecting)startSong(0);else message("Choose a song first");});
   button(controls,"Next",()->{if(controller!=null)controller.seekToNextMediaItem();});
   LinearLayout modes=row(root);
   shuffle=button(modes,"Shuffle off",()->{if(controller!=null)controller.setShuffleModeEnabled(!controller.getShuffleModeEnabled());});
@@ -99,15 +123,51 @@ public class MainActivity extends Activity {
  private void message(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  private String clock(long ms){long s=Math.max(0,ms)/1000;return String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
  private void saveSort(){getPreferences(0).edit().putInt("sort",sortIndex).putBoolean("descending",descending).apply();}
- private void savePlaylist(){getPreferences(0).edit().putStringSet("playlist",new HashSet<>(playlist)).apply();}
- private void switchTab(boolean saved){playlistTab=saved;selecting=false;selected.clear();filter();}
- private void toggleSelect(){if(playlistTab&&!selecting){playlistTab=false;selecting=true;}else selecting=!selecting;selected.clear();filter();}
+ private boolean showingPlaylists(){return playlistTab&&activePlaylist==null;}
+ private void switchTab(boolean saved){playlistTab=saved;activePlaylist=null;addingTo=null;selecting=false;selected.clear();search.setText("");filter();}
+ private void openPlaylist(PlaylistStore.Entry entry){playlistTab=true;activePlaylist=entry;addingTo=null;selecting=false;selected.clear();search.setText("");filter();}
+ private void toggleSelect(){
+  if(showingPlaylists()){nameDialog(null,Collections.emptySet());return;}
+  if(selecting){if(addingTo!=null){openPlaylist(addingTo);return;}selecting=false;selected.clear();filter();return;}
+  if(playlistTab&&activePlaylist!=null){addingTo=activePlaylist;playlistTab=false;activePlaylist=null;}
+  selecting=true;selected.clear();search.setText("");filter();
+ }
  private void applySelection(){
-  if(playlistTab)playlist.removeAll(selected);else playlist.addAll(selected);
-  savePlaylist();selecting=false;selected.clear();filter();
+  if(selected.isEmpty())return;
+  Set<String> songs=new HashSet<>(selected);
+  if(addingTo!=null){PlaylistStore.Entry target=addingTo;target.tracks.addAll(songs);playlists.save();openPlaylist(target);}
+  else if(playlistTab&&activePlaylist!=null){activePlaylist.tracks.removeAll(songs);playlists.save();selecting=false;selected.clear();filter();}
+  else choosePlaylist(songs);
+ }
+ private void choosePlaylist(Set<String> songs){
+  ArrayList<PlaylistStore.Entry> choices=new ArrayList<>(playlists.entries);
+  String[] names=new String[choices.size()+1];
+  for(int i=0;i<choices.size();i++)names[i]=choices.get(i).name;
+  names[choices.size()]="+ New playlist";
+  new AlertDialog.Builder(this).setTitle("Add to playlist").setItems(names,(d,w)->{
+   if(w==choices.size()){nameDialog(null,songs);return;}
+   PlaylistStore.Entry e=choices.get(w);e.tracks.addAll(songs);playlists.save();
+   selecting=false;selected.clear();filter();message("Added to "+e.name);
+  }).setNegativeButton("Cancel",null).show();
+ }
+ private void nameDialog(PlaylistStore.Entry existing,Set<String> songs){
+  EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Playlist name");if(existing!=null)input.setText(existing.name);
+  AlertDialog d=new AlertDialog.Builder(this).setTitle(existing==null?"New playlist":"Rename playlist").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+  d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+   String name=input.getText().toString().trim();
+   if(name.isEmpty()||playlists.nameExists(name,existing)){input.setError(name.isEmpty()?"Enter a name":"Name already used");return;}
+   PlaylistStore.Entry e=existing==null?playlists.create(name):existing;e.name=name;e.tracks.addAll(songs);playlists.save();d.dismiss();
+   if(existing==null&&songs.isEmpty())openPlaylist(e);else{selecting=false;selected.clear();filter();}
+  }));d.show();
+ }
+ private void managePlaylist(PlaylistStore.Entry entry){
+  new AlertDialog.Builder(this).setTitle(entry.name).setItems(new String[]{"Rename","Delete playlist"},(d,w)->{
+   if(w==0)nameDialog(entry,Collections.emptySet());
+   else new AlertDialog.Builder(this).setTitle("Delete "+entry.name+"?").setMessage("Music files and other playlists will not be deleted.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(x,y)->{playlists.entries.remove(entry);playlists.save();switchTab(true);}).show();
+  }).show();
  }
  private void updateSelection(){
-  edit.setText(selecting?"Cancel":playlistTab?"Add songs":"Select");
+  edit.setText(showingPlaylists()?"New playlist":selecting?"Cancel":playlistTab?"Add songs":"Select");
   apply.setVisibility(selecting?View.VISIBLE:View.GONE);
   apply.setText((playlistTab?"Remove ":"Add ")+selected.size()+" selected");
   apply.setEnabled(!selected.isEmpty());
@@ -157,11 +217,11 @@ public class MainActivity extends Activity {
    MusicLibrary.Result result=new MusicLibrary(getApplicationContext()).scan(imports);
    runOnUiThread(()->{
     if(isDestroyed()||generation!=scanGeneration)return;
+    playlists.remap(result.aliases);
     for(Map.Entry<String,String> alias:result.aliases.entrySet()){
-     if(playlist.remove(alias.getKey()))playlist.add(alias.getValue());
      if(selected.remove(alias.getKey()))selected.add(alias.getValue());
     }
-    savePlaylist();
+    playlists.save();
     library.clear();library.addAll(result.tracks);filter();
     if(result.scanFailed)message("Could not scan all device music");
     if(!result.missing.isEmpty())message(result.missing.size()+" unavailable imported file(s) hidden");
@@ -184,18 +244,34 @@ public class MainActivity extends Activity {
  private void filter(){
   if(list==null||search==null)return;
   String q=search.getText().toString().toLowerCase(Locale.ROOT);
-  visible.clear();int total=0;
-  for(MusicLibrary.Track t:library){if(playlistTab&&!playlist.contains(t.id))continue;total++;
+  visible.clear();visiblePlaylists.clear();
+  boolean overview=showingPlaylists();
+  sorts.setVisibility(overview?View.GONE:View.VISIBLE);
+  importButton.setVisibility(playlistTab||addingTo!=null?View.GONE:View.VISIBLE);
+  refreshButton.setVisibility(playlistTab||addingTo!=null?View.GONE:View.VISIBLE);
+  playlistTools.setVisibility(playlistTab&&!overview&&!selecting?View.VISIBLE:View.GONE);
+  allTab.setEnabled(playlistTab||addingTo!=null);savedTab.setEnabled(!overview);
+  if(overview){
+   ArrayList<String> names=new ArrayList<>();
+   for(PlaylistStore.Entry e:playlists.entries)if(e.name.toLowerCase(Locale.ROOT).contains(q))visiblePlaylists.add(e);
+   visiblePlaylists.sort(Comparator.comparing(e->e.name,String.CASE_INSENSITIVE_ORDER));
+   for(PlaylistStore.Entry e:visiblePlaylists){int available=0;for(MusicLibrary.Track t:library)if(e.tracks.contains(t.id))available++;names.add(e.name+"\n"+available+" songs");}
+   list.setChoiceMode(ListView.CHOICE_MODE_NONE);list.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,names));
+   count.setText(playlists.entries.isEmpty()?"No playlists yet. Create one.":visiblePlaylists.size()+" playlists · Long-press to manage");
+   updateSelection();return;
+  }
+  int total=0;
+  for(MusicLibrary.Track t:library){if(playlistTab&&!activePlaylist.tracks.contains(t.id))continue;if(addingTo!=null&&addingTo.tracks.contains(t.id))continue;total++;
    if((t.title+" "+t.artist+" "+t.album+" "+t.folder).toLowerCase(Locale.ROOT).contains(q))visible.add(t);}
   visible.sort(comparator());
   ArrayList<String> labels=new ArrayList<>();
-  for(MusicLibrary.Track t:visible)labels.add(t.title+(playlist.contains(t.id)&&!playlistTab?"  [Playlist]":"")+"\n"+t.artist+" · "+(t.duration>0?clock(t.duration):"—")+" · "+new File(t.folder).getName());
+  for(MusicLibrary.Track t:visible)labels.add(t.title+"\n"+t.artist+" · "+(t.duration>0?clock(t.duration):"—")+" · "+new File(t.folder).getName());
   list.setChoiceMode(selecting?ListView.CHOICE_MODE_MULTIPLE:ListView.CHOICE_MODE_NONE);
   list.setAdapter(new ArrayAdapter<>(this,selecting?android.R.layout.simple_list_item_multiple_choice:android.R.layout.simple_list_item_1,labels));
   list.clearChoices();
   if(selecting)for(int i=0;i<visible.size();i++)list.setItemChecked(i,selected.contains(visible.get(i).id));
-  allTab.setEnabled(playlistTab);savedTab.setEnabled(!playlistTab);
-  count.setText(total==0?(playlistTab?"Playlist empty. Tap Add songs.":"No music yet. Add files or refresh.") :visible.size()+" of "+total+" tracks"+(selecting?" · "+selected.size()+" selected":""));
+  String prefix=playlistTab?activePlaylist.name+" · ":addingTo!=null?"Add to "+addingTo.name+" · ":"";
+  count.setText(prefix+(total==0?(playlistTab?"Empty. Tap Add songs.":addingTo!=null?"No more songs to add.":"No music yet. Add files or refresh.") :visible.size()+" of "+total+" tracks")+(selecting?" · "+selected.size()+" selected":""));
   updateSelection();
  }
  private void pick(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("audio/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,2);}
