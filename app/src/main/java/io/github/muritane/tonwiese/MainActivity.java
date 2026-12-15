@@ -6,9 +6,16 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.os.*;
 import android.provider.MediaStore;
-import android.widget.*;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Toast;
 import androidx.media3.common.*;
-import androidx.media3.session.*;
+import androidx.media3.session.MediaController;
+import androidx.media3.session.SessionToken;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.util.*;
 public class MainActivity extends Activity {
