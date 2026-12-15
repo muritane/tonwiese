@@ -1,37 +1,58 @@
 # Tonwiese
 Your music. Nothing else.
 
-An early offline Android music player. No ads, accounts, analytics or network permission.
+An early offline Android music player. No ads, accounts, analytics or network permission. MIT licensed.
 
-## Install on your phone
-1. Open the repository's Actions tab and select Android build.
-2. Select a successful run (or choose Run workflow).
-3. Download the tonwiese-debug artifact (GitHub login required).
-4. Extract the ZIP and open app-debug.apk on your Android phone.
-5. If prompted, allow installation from your file manager, then install. Disable that permission afterwards.
-6. Open Tonwiese and grant music access. Copy music into your phone's Music folder if needed.
+## 1. Test on your PC first (recommended)
+No phone, Play Console account, GitHub Actions or signing setup is required.
 
-Debug builds are for testing only. GitHub runners may generate different debug signing keys, so subsequent builds may require uninstalling the old app. For durable updates use a stable private release key.
+1. Install [Android Studio](https://developer.android.com/studio) using the standard setup.
+2. On the welcome screen choose Get from VCS / Clone Repository and enter https://github.com/muritane/tonwiese.git. Alternatively download and extract the repository ZIP and choose Open.
+3. Open the project root (the folder containing settings.gradle). Let Gradle sync. Install Android SDK Platform 35 and Build Tools 35.0.0 through Tools > SDK Manager if prompted. Use JDK 17 or a compatible bundled JDK in Settings > Build, Execution, Deployment > Build Tools > Gradle. The project uses AGP 8.7.3 and Gradle 8.9; if prompted for a Gradle distribution, select a local Gradle 8.9 installation from https://gradle.org/releases/ (the repository does not yet contain a Gradle wrapper).
+4. Open Tools > Device Manager > Create Virtual Device. Choose a Pixel phone and an Android 15 (API 35) system image. Download the image and finish. Enable CPU virtualization if the emulator asks.
+5. Select the virtual device and the app run configuration in the toolbar. Click Run (green triangle). Android Studio builds and installs the debug app in the emulator.
+6. Drag a few local MP3 files from your computer onto the emulator window. They normally appear in Downloads. In the emulator's Files app move them to Music if needed. Alternatively use the Android SDK platform-tools adb command: `adb push "song.mp3" /sdcard/Music/` and restart the emulator if the media index has not refreshed.
+7. Open Tonwiese, grant music access and tap Refresh music. Select a track.
 
-## Develop locally
-Install Android Studio, JDK 17, Android SDK 35 and Gradle 8.9. Open this repository as a Gradle project, sync, and run on a connected Android device (USB debugging enabled). Alternatively run `gradle :app:assembleDebug`.
+### What to test
+- Play/pause, previous/next and seeking.
+- Several audio files and an empty library.
+- Home button and screen lock: playback and media notification.
+- Reopen the app during playback.
+- Airplane mode: local playback should still work.
+- Deny music permission, then grant it via Android settings and refresh.
 
-## Google Play
-In Android Studio choose Build > Generate Signed Bundle / APK > Android App Bundle. Create and securely back up an upload key; never commit it. Create an app in Play Console with application ID io.github.muritane.tonwiese, enable Play App Signing, complete required declarations and upload the bundle to Internal testing. Add your Google account and open the opt-in link on your phone. Public production requires separate eligibility and review. Check current target SDK requirements before uploading; this prototype targets API 35.
+## 2. Iterate locally
+Edit code in Android Studio and click Run again. The same computer's debug signing key and application ID are reused, so Android Studio normally updates the existing debug installation without uninstalling. Pull new changes using Git > Pull, then sync and run again. Commit and push only when satisfied. Debug builds have the separate ID io.github.muritane.tonwiese.debug. Keep the local debug key if you want to retain debug installations across reinstalls of your development environment.
+
+## 3. Install on your real Android phone when ready
+### Fastest: USB from Android Studio
+1. On the phone open Settings > About phone and tap Build number seven times (on some devices it is under Software information).
+2. Open Developer options and enable USB debugging.
+3. Connect the phone with a data-capable USB cable, unlock it and accept the debugging authorization for your own PC.
+4. Select the phone instead of the emulator in Android Studio and click Run.
+5. Grant music access and test. Future Run operations from the same PC update the debug app in place. Disable USB debugging when finished.
+
+### Permanent personal installation (no GitHub secrets needed)
+1. In Android Studio choose Build > Generate Signed Bundle / APK > APK.
+2. Select app, choose Create new keystore, save it outside the repository, and set a strong password and key alias. Keep a secure backup.
+3. Select release and generate the APK. If the wizard requires a signing configuration, use the same key with the release environment variables documented below.
+4. Copy the generated app-release.apk to your phone via USB or private storage, open it in Files and allow installation from that source if prompted. Disable that permission afterwards.
+5. For later releases use the same key and application ID, and increase versionCode. Locally set the GITHUB_RUN_NUMBER environment variable to a larger integer before building, or update the default versionCode in app/build.gradle. Coordinate with CI version numbers if switching build methods. Android should install the new APK over the old release without removing its data.
+
+The debug and release apps are separate. Do not expect a debug installation to turn into a release installation in place.
+
+## 4. Optional: automated GitHub builds
+Open [Actions](https://github.com/muritane/tonwiese/actions), select Android build and a successful run. Download tonwiese-debug from Artifacts (GitHub login required), extract the ZIP and open the APK on the phone. Hosted debug keys may vary; prefer local debug builds or signed releases for repeatable updates.
+
+For signed CI releases, create a private keystore using Android Studio or keytool:
+```sh
+keytool -genkeypair -v -keystore tonwiese.jks -alias tonwiese -keyalg RSA -keysize 2048 -validity 10000
+```
+Encode it as base64 (Linux: base64 -w0 tonwiese.jks; macOS: base64 -i tonwiese.jks | tr -d '\n'). In repository Settings > Secrets and variables > Actions add TONWIESE_KEYSTORE_B64, TONWIESE_STORE_PASSWORD, TONWIESE_KEY_ALIAS and TONWIESE_KEY_PASSWORD. Run Android build manually on main, then download tonwiese-release. For local Gradle signing use TONWIESE_KEYSTORE (absolute file path) and the same three password/alias environment variables. Never commit keys or passwords. CI run numbers increase versionCode; do not rerun an older run to make a newer release. Review all changes before signing. Attach a verified APK to a GitHub Release for permanent downloads if desired.
+
+## 5. Optional: Google Play
+Only after you are satisfied with the app, create a Play Console account and app with ID io.github.muritane.tonwiese. Generate a signed Android App Bundle (AAB), enable Play App Signing, complete declarations and upload to Internal testing. Add your Google account and open the opt-in link. Public production requires separate eligibility and review. Check current target SDK requirements (this prototype targets API 35). If moving from a locally signed release to Play, ensure the Play app signing certificate matches the local release certificate, not just the upload certificate; otherwise a one-time reinstall may be necessary.
 
 ## Status
-Prototype: local library, playback, pause, next/previous, seeking and background media notification. No shuffle, album art or playlists yet. Device testing is required. MIT license.
-
-## Permanent updates (recommended before first installation)
-Debug builds now use a separate .debug application ID and are disposable. For your permanent app use a signed release.
-1. On a computer with JDK installed run:
-   ```sh
-   keytool -genkeypair -v -keystore tonwiese.jks -alias tonwiese -keyalg RSA -keysize 2048 -validity 10000
-   ```
-2. Keep the keystore and passwords backed up privately. Never commit them.
-3. Encode the file as base64 (Linux: `base64 -w0 tonwiese.jks`; macOS: `base64 -i tonwiese.jks | tr -d '\n'`).
-4. In GitHub Settings > Secrets and variables > Actions, create repository secrets TONWIESE_KEYSTORE_B64 (encoded file), TONWIESE_STORE_PASSWORD, TONWIESE_KEY_ALIAS (tonwiese), TONWIESE_KEY_PASSWORD.
-5. In Actions > Android build > Run workflow, select main. After success download tonwiese-release, extract app-release.apk and install. The AAB is for Play Console.
-6. For future updates repeat step 5. CI run numbers increase versionCode; the same key and app ID allow updates without uninstalling. Do not rerun an old run to produce a newer version.
-7. For permanent public downloads, manually create a GitHub Release and attach the verified APK. For seamless Play updates use the same app signing certificate (not merely the upload key), or start with Play internal testing and let Play handle signing. Different signing certificates cannot normally update each other.
-Only trusted main-branch code should be used for signing. Review dependency and Copilot changes before merging.
+Prototype: local library, playback, pause, next/previous, seeking and background media notification. No shuffle, album art or playlists yet. Build and device testing are required.
