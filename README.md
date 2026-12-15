@@ -56,7 +56,7 @@ Only after you are satisfied with the app, create a Play Console account and app
 
 ## Library, playlist and sleep timer
 - All songs combines the scanned device library with manually selected local audio. Refresh deduplicates matching MediaStore identities and canonical paths without deleting any music. Different files with identical titles remain separate; some document providers may not expose enough identity information to detect every duplicate.
-- To make a playlist, open Playlist > Add songs (or All songs > Select), search and sort, check songs, and tap Add selected. Selection survives changes to search or sort. Tap a song on the Playlist tab to play that filtered/sorted playlist; long-press a song to remove it from the playlist. The single playlist is saved locally.
+- Open Playlists > New playlist, enter a name, then Add songs. Search, sort and select tracks; tap Add selected. You can also select tracks in All songs and choose an existing or new playlist. Open a playlist to play it; long-press its name to rename or delete it. Remove songs inside a playlist without deleting music files. The old single playlist is migrated to My playlist.
 - Sort by name, artist, album, duration, date added/modified or folder, ascending or descending. Unknown metadata may be unavailable for imported files.
 - Tap Sleep to choose Off, 10, 15, 30 or custom 1–1440 minutes. With Play until current song ends selected, the track playing when the timer expires is allowed to finish; otherwise playback pauses at expiry. Timer lives in the playback service and is cleared when the service ends. The timer uses elapsed real time and a local playback wake lock; no Internet access is needed.
 - Old generated demo files are removed from app-private storage on upgrade; actual music is never deleted.
@@ -67,5 +67,8 @@ Only after you are satisfied with the app, create a Play Console account and app
 3. Set a custom one-minute timer during a long song, lock the screen and verify playback pauses at expiry. Repeat with finish-current-song checked and verify playback stops at the song boundary even with repeat/shuffle on. Cancel with Off and verify playback continues.
 4. Check sorting, music permission denied, unavailable imported files and background playback.
 
+- Tap the system media notification or media card (not its playback buttons) to reopen Tonwiese while playing.
+- Regression: create two playlists, add overlapping songs, rename/delete one, restart and verify the other remains. Start playback, pull down the notification shade and tap the media card to return to the app.
+
 ## Status
-Local library, file import, search/sort, one saved playlist, sleep timer, playback controls, shuffle/repeat and background notification. Album artwork and multiple playlists are not implemented. Build and device testing are required.
+Local library, file import, search/sort, multiple named playlists, sleep timer, playback controls, shuffle/repeat and background notification. Album artwork is not implemented. Build and device testing are required.
