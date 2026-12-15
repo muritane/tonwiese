@@ -12,7 +12,7 @@ No phone, Play Console account, GitHub Actions or signing setup is required.
 4. Open Tools > Device Manager > Create Virtual Device. Choose a Pixel phone and an Android 15 (API 35) system image. Download the image and finish. Enable CPU virtualization if the emulator asks.
 5. Select the virtual device and the app run configuration in the toolbar. Click Run (green triangle). Android Studio builds and installs the debug app in the emulator.
 6. Drag a few local MP3 files from your computer onto the emulator window. They normally appear in Downloads. In the emulator's Files app move them to Music if needed. Alternatively use the Android SDK platform-tools adb command: `adb push "song.mp3" /sdcard/Music/` and restart the emulator if the media index has not refreshed.
-7. Open Tonwiese, grant music access and tap Refresh music. Select a track.
+7. Open Tonwiese. Tap Demo tracks to generate three playable local test tracks without any files or permissions. Alternatively tap Add files to select audio from Downloads or tap Refresh to grant music-library access and scan the device. Select a track.
 
 ### What to test
 - Play/pause, previous/next and seeking.
