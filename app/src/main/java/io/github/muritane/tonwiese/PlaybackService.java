@@ -1,6 +1,8 @@
 package io.github.muritane.tonwiese;
 
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.app.PendingIntent;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -48,7 +50,11 @@ public class PlaybackService extends MediaSessionService {
     if (state == Player.STATE_ENDED && timer.getBoolean(WAITING, false)) clearTimer();
    }
   });
-  session = new MediaSession.Builder(this, player).build();
+  Intent openApp = new Intent(this, MainActivity.class)
+      .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+  PendingIntent sessionActivity = PendingIntent.getActivity(this, 0, openApp,
+      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+  session = new MediaSession.Builder(this, player).setSessionActivity(sessionActivity).build();
  }
 
  private void scheduleTimer() {
