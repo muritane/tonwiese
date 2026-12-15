@@ -1,0 +1,1 @@
+Keep Tonwiese offline. Never add INTERNET permission, ads, analytics, tracking, accounts, remote configuration or unnecessary permissions. Prefer native Android APIs and Media3. Explain dependency changes and test playback lifecycle. Never commit signing keys or secrets. Require human review before merging or releasing.
