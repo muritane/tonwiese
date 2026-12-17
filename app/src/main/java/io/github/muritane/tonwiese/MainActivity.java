@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
    }else choosePlaylist(Collections.singleton(t.id));
    return true;
   });
-  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(11),dp(9),dp(11),dp(8));
+  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(11),dp(9),dp(11),dp(8));
   card.setBackground(shape(PANEL,21,LINE));
   LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(split?dp(260):-1,-2);
   if(split){cardParams.gravity=Gravity.CENTER_VERTICAL;cardParams.setMarginStart(dp(10));}
@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
   LinearLayout identity=row(card);identity.setGravity(Gravity.CENTER_VERTICAL);
   LinearLayout.LayoutParams artParams=new LinearLayout.LayoutParams(dp(54),dp(54));artParams.setMarginEnd(dp(11));
   identity.addView(new RecordArt(),artParams);
-  LinearLayout metadata=new LinearLayout(this);metadata.setOrientation(1);
+  LinearLayout metadata=new LinearLayout(this);metadata.setOrientation(LinearLayout.VERTICAL);
   identity.addView(metadata,new LinearLayout.LayoutParams(0,-2,1));
   playerState=text("PLAYER",11);playerState.setTypeface(null,Typeface.BOLD);playerState.setLetterSpacing(0.13f);
   playerState.setTextColor(ACCENT);metadata.addView(playerState);
@@ -270,7 +270,7 @@ public class MainActivity extends Activity {
  }
  private void sleepDialog(){
   if(controller==null){message("Player connecting");return;}
-  LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),dp(8),dp(20),dp(8));
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(20),dp(8),dp(20),dp(8));
   RadioGroup options=new RadioGroup(this);String[] choices={"Off","10 minutes","15 minutes","30 minutes","Custom minutes"};
   int[] choiceIds={R.id.sleep_off,R.id.sleep_ten,R.id.sleep_fifteen,R.id.sleep_thirty,R.id.sleep_custom};
   int checked=Math.max(0,Math.min(choiceIds.length-1,timer.getInt(PlaybackService.TIMER_PRESET,0)));
