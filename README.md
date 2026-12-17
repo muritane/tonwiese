@@ -59,6 +59,8 @@ Only after you are satisfied with the app, create a Play Console account and app
 - Open Playlists > New playlist, enter a name, then Add songs. Search, sort and select tracks; tap Add selected. You can also select tracks in All songs and choose an existing or new playlist. Open a playlist to play it; long-press its name to rename or delete it. Remove songs inside a playlist without deleting music files. The old single playlist is migrated to My playlist.
 - Sort by name, artist, album, duration, date added/modified or folder, ascending or descending. Unknown metadata may be unavailable for imported files.
 - Tap Sleep to choose Off, 10, 15, 30 or custom 1–1440 minutes. With Play until current song ends selected, the track playing when the timer expires is allowed to finish; otherwise playback pauses at expiry. Timer lives in the playback service and is cleared when the service ends. The timer uses elapsed real time and a local playback wake lock; no Internet access is needed.
+- The player card shows the current title, artist and playback state. Its matching library row is labeled Current track.
+- Tonwiese remembers the last library view and sort, shuffle and repeat, and your sleep timer choices. After restarting the app's process, the last available track and seek position are restored paused. Tap Play to continue. A running sleep countdown is never restarted from saved state.
 - Old generated demo files are removed from app-private storage on upgrade; actual music is never deleted.
 
 ### Regression checklist
@@ -66,6 +68,8 @@ Only after you are satisfied with the app, create a Play Console account and app
 2. Select multiple songs across search/sort changes, add them, open Playlist and play; restart app and confirm membership persists. Long-press to remove a song, verify it remains in All songs.
 3. Set a custom one-minute timer during a long song, lock the screen and verify playback pauses at expiry. Repeat with finish-current-song checked and verify playback stops at the song boundary even with repeat/shuffle on. Cancel with Off and verify playback continues.
 4. Check sorting, music permission denied, unavailable imported files and background playback.
+5. Play the second song in a playlist, seek, toggle shuffle and repeat, and choose a sleep preset. Pause, force-stop Tonwiese and reopen. Check that the playlist, settings, title, and position are restored without audio or an active countdown. Tap Play to resume. Remove the saved file and confirm the app does not substitute a different song on launch.
+6. While a track is playing, use Next or let it end. The card and highlighted row should follow it. Pause and filter the song out: the card should still identify the current track and say Paused.
 
 - Tap the system media notification or media card (not its playback buttons) to reopen Tonwiese while playing.
 - Regression: create two playlists, add overlapping songs, rename/delete one, restart and verify the other remains. Start playback, pull down the notification shade and tap the media card to return to the app.

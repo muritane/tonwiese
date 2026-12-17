@@ -22,11 +22,21 @@ public class PlaybackService extends MediaSessionService {
  static final String DEADLINE = "deadline";
  static final String FINISH = "finish";
  static final String WAITING = "waiting";
+ static final String TIMER_PRESET = "preset";
+ static final String TIMER_CUSTOM = "custom_minutes";
+ private static final long SAVE_INTERVAL_MS = 5000;
  private MediaSession session;
  private ExoPlayer player;
  private SharedPreferences timer;
+ private PlaybackState playbackState;
  private final Handler handler = new Handler(Looper.getMainLooper());
  private final Runnable expiry = this::checkTimer;
+ private final Runnable saveProgress = new Runnable() {
+  @Override public void run() {
+   playbackState.save(player, false);
+   if (player.isPlaying()) handler.postDelayed(this, SAVE_INTERVAL_MS);
+  }
+ };
  private final SharedPreferences.OnSharedPreferenceChangeListener timerListener =
      (prefs, key) -> { if (DEADLINE.equals(key)) scheduleTimer(); };
 
@@ -39,9 +49,23 @@ public class PlaybackService extends MediaSessionService {
   player.setWakeMode(C.WAKE_MODE_LOCAL);
   timer = getSharedPreferences(TIMER, MODE_PRIVATE);
   // A timer belongs to the current playback session, not a future process.
-  timer.edit().clear().apply();
+  timer.edit().remove(DEADLINE).remove(WAITING).apply();
   timer.registerOnSharedPreferenceChangeListener(timerListener);
+  playbackState = new PlaybackState(this);
+  playbackState.restoreModes(player);
   player.addListener(new Player.Listener() {
+   @Override public void onIsPlayingChanged(boolean playing) {
+    handler.removeCallbacks(saveProgress);
+    if (playing) handler.postDelayed(saveProgress, SAVE_INTERVAL_MS);
+   }
+   @Override public void onEvents(Player source, Player.Events events) {
+    if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+        Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+        Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_IS_PLAYING_CHANGED,
+        Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) {
+     playbackState.save(source, events.contains(Player.EVENT_TIMELINE_CHANGED));
+    }
+   }
    @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
     if (!ready && timer.getBoolean(WAITING, false)) clearTimer();
     else if (ready) checkTimer();
@@ -91,9 +115,11 @@ public class PlaybackService extends MediaSessionService {
  @Override public MediaSession onGetSession(MediaSession.ControllerInfo info) { return session; }
  @Override public void onDestroy() {
   handler.removeCallbacks(expiry);
+  handler.removeCallbacks(saveProgress);
+  if (player != null) playbackState.save(player, false);
   if (timer != null) {
    timer.unregisterOnSharedPreferenceChangeListener(timerListener);
-   timer.edit().clear().apply();
+   timer.edit().remove(DEADLINE).remove(WAITING).apply();
   }
   if (session != null) { player.release(); session.release(); }
   super.onDestroy();
