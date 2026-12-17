@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="sleep_off" />
+    <item type="id" name="sleep_ten" />
+    <item type="id" name="sleep_fifteen" />
+    <item type="id" name="sleep_thirty" />
+    <item type="id" name="sleep_custom" />
+</resources>

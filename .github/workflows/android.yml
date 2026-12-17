@@ -21,7 +21,13 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - run: gradle :app:assembleDebug :app:lintDebug
+      - id: debug
+        run: gradle :app:assembleDebug :app:lintDebug
+      - name: Print full lint report on failure
+        if: failure() && steps.debug.outcome == 'failure'
+        run: |
+          report=app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          if [ -f "$report" ]; then cat "$report"; fi
       - name: Check APK permissions
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
